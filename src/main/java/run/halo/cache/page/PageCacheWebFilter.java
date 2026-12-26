@@ -19,7 +19,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 import org.springframework.lang.NonNull;
@@ -91,7 +90,7 @@ public class PageCacheWebFilter implements AfterSecurityWebFilter {
                 return chain.filter(exchange).then(Mono.empty());
             }))
             .flatMap(ignored -> {
-                var cacheKey = generateCacheKey(exchange.getRequest());
+                var cacheKey = generateCacheKey(exchange);
                 var cachedResponse = cache.get(cacheKey, CachedResponse.class);
                 if (cachedResponse != null) {
                     log.debug("Retrieved cached response for {}", cacheKey);
@@ -147,8 +146,13 @@ public class PageCacheWebFilter implements AfterSecurityWebFilter {
     }
 
 
-    private static String generateCacheKey(ServerHttpRequest request) {
-        return request.getURI().toASCIIString();
+    private static String generateCacheKey(ServerWebExchange exchange) {
+        var requestUri = exchange.getRequest().getURI().toASCIIString();
+        var locale = exchange.getLocaleContext().getLocale();
+        if (locale == null) {
+            return requestUri;
+        }
+        return requestUri + "|" + locale.toLanguageTag();
     }
 
     private static Mono<Void> writeCachedResponse(ServerWebExchange exchange,
